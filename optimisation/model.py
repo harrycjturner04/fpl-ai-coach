@@ -36,6 +36,10 @@ class InfeasibleError(RuntimeError):
     """No legal squad exists under the given budget/constraints."""
 
 
+class SolveTimeout(RuntimeError):
+    """The solver hit `time_limit` before proving the plan optimal."""
+
+
 @dataclass(frozen=True)
 class SquadRules:
     """FPL's squad rules: composition, formation limits, club cap, hit cost, free-transfer cap."""
@@ -117,6 +121,7 @@ def solve_plan(
     banned: Collection[int] = (),
     forced: Collection[int] = (),
     gap: float = 0.0,
+    time_limit: float | None = None,
     solver=None,
 ) -> Plan:
     """Optimal squads, XIs, captains and transfers for every gameweek of `scores`.
@@ -129,6 +134,7 @@ def solve_plan(
     as in from-scratch mode, so `max_transfers` is ignored and `max_hits` applies from week two.
     `banned` players are in no squad in any week (owned ones are sold in week one, or after a
     leading Free Hit); `forced` players are in week one's squad. `gap` is HiGHS's relative MIP gap.
+    `time_limit` (seconds) raises SolveTimeout when reached, never returns an unproven plan.
     """
     chips = chips or {}
     left = list(leftover_values)
@@ -271,7 +277,10 @@ def solve_plan(
     prob += pulp.lpSum(z.values()) <= f[H] - 1
 
     # threads=1: more than one HiGHS thread returns "Not Solved" in this setup
-    stats = prob.solve(solver or pulp.HiGHS(msg=False, gapRel=gap, gapAbs=0 if gap == 0 else None, threads=1))
+    stats = prob.solve(solver or pulp.HiGHS(msg=False, gapRel=gap, gapAbs=0 if gap == 0 else None, threads=1,
+                                            timeLimit=time_limit))
+    if stats.status == pulp.LpSolveStatus.TimeLimit:
+        raise SolveTimeout(f"Solver hit the {time_limit:g} s time limit before proving the plan optimal.")
     # GapLimit: proven within the requested gap of optimal (0 when exact); PuLP 4 reports it for gap-stopped
     # solves and for CBC's "Optimal (within gap tolerance)"
     accepted = (pulp.LpSolveStatus.Optimal, pulp.LpSolveStatus.GapLimit)

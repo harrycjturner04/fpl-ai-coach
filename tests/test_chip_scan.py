@@ -83,3 +83,44 @@ def test_none_plan_is_reused_and_baseline_failure_raises(monkeypatch):
     monkeypatch.setattr(chips, "plan", boom)
     with pytest.raises(RuntimeError, match="no-chip plan failed"):
         chip_scan(ctx, table, [("bboost", 2)], workers=1)
+
+
+def test_time_limit_raises_solve_timeout_not_infeasible():
+    from optimisation.model import SolveTimeout
+    ctx, table = _case()
+    with pytest.raises(SolveTimeout):
+        plan(ctx, table, time_limit=0)
+
+
+def test_timed_out_window_is_flagged_and_inputs_saved(tmp_path):
+    import pickle
+    ctx, table = _case()
+    scan = chip_scan(ctx, table, [("bboost", 2)], workers=1, none_plan=plan(ctx, table),
+                     time_limit=0, dump_dir=tmp_path)
+    row = scan.iloc[0]
+    assert math.isnan(row.objective) and row.note.startswith("timed out")
+    [saved] = tmp_path.glob("chip_timeout_bboost_GW2_*.pkl")
+    with saved.open("rb") as fh:
+        assert pickle.load(fh)["chips"] == {2: "bboost"}
+
+
+def _hang(job):
+    """Stands in for chips._solve in worker processes: one window never returns."""
+    import time
+    from reasoning.chips import _solve
+    if job[2] == {3: "bboost"}:
+        time.sleep(600)
+    return _solve(job)
+
+
+def test_worker_ignoring_its_limit_is_killed(monkeypatch, tmp_path):
+    import reasoning.chips as chips
+    ctx, table = _case()
+    monkeypatch.setattr(chips, "_solve", _hang)
+    monkeypatch.setattr(chips, "GRACE", 5.0)
+    scan = chip_scan(ctx, table, [("bboost", 2), ("bboost", 3)], workers=2, none_plan=plan(ctx, table),
+                     time_limit=5.0, dump_dir=tmp_path)
+    stuck = scan[scan.gameweek == 3].iloc[0]
+    assert "worker killed" in stuck.note and math.isnan(stuck.objective)
+    assert scan[scan.gameweek == 2].iloc[0].note == ""
+    assert list(tmp_path.glob("chip_timeout_bboost_GW3_*.pkl"))

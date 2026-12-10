@@ -26,7 +26,7 @@ from orchestration import snapshot
 from prediction import cli as prediction_cli
 from prediction.cli import SHIPPED_MODEL
 from reasoning.adjust import adjust
-from reasoning.chips import chip_scan
+from reasoning.chips import TIMEOUT_NOTE, chip_scan
 from reasoning.chat import chat_loop
 from reasoning.client import LLM, LLMUnavailable, Settings, Usage
 from reasoning.news import gather_flags, shortlist, stale_warnings
@@ -144,7 +144,9 @@ def _run(entry_id, data_dir, usages, chat, search, horizon, chip_gap, now, clien
         windows = planning.chip_windows(ctx, data_dir, [int(g) for g in table.columns])
         chip_plans: dict = {}
         scan = chip_scan(ctx, table, windows, gap=chip_gap, none_plan=headline if chip_gap == 0 else None,
-                         plans=chip_plans)
+                         plans=chip_plans, dump_dir=data_dir / "debug")
+        notes += [f"Chip scan: {r.chip} GW{r.gameweek} {r.note}" for r in scan.itertuples()
+                  if r.note.startswith(TIMEOUT_NOTE)]
         lap("chip scan")
 
         role = "review"
