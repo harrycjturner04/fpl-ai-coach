@@ -47,7 +47,7 @@ def score_table(pred: pd.DataFrame, horizon: int) -> pd.DataFrame:
 
 def plan(ctx: PlanContext, table: pd.DataFrame, *, chips: dict[int, str] | None = None,
          banned: Collection[int] = (), forced: Collection[int] = (), gap: float = 0.0,
-         budget: float | None = None, bench_weight: float | None = None,
+         time_limit: float | None = None, budget: float | None = None, bench_weight: float | None = None,
          discount: float | None = None) -> Plan:
     """Solve with the shipped settings and check legality. ValueError for bad settings or inputs
     the solver rejects; RuntimeError if the solution is illegal."""
@@ -61,7 +61,7 @@ def plan(ctx: PlanContext, table: pd.DataFrame, *, chips: dict[int, str] | None 
     else:
         args["budget"] = budget if budget is not None else ctx.game_rules["total_budget"]
     result = solve_plan(
-        ctx.players, table, ctx.rules, **args, banned=banned, forced=forced, gap=gap,
+        ctx.players, table, ctx.rules, **args, banned=banned, forced=forced, gap=gap, time_limit=time_limit,
         bench_weight=bench_weight if bench_weight is not None else s.bench_weight,
         discount=discount if discount is not None else s.discount,
         leftover_values=s.leftover_values, hit_margin=s.hit_margin)

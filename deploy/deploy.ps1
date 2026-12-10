@@ -84,7 +84,7 @@ foreach ($name in @("api", "job")) {
 
 Step "Cloud Run Job coach"
 Invoke-Native gcloud.cmd @("run", "jobs", "deploy", "coach", "--image=$Registry/job:$tag", "--region=$Region",
-    "--service-account=$jobSa", "--cpu=4", "--memory=8Gi", "--task-timeout=3600", "--max-retries=0", "--args=daily",
+    "--service-account=$jobSa", "--cpu=4", "--memory=8Gi", "--task-timeout=1800", "--max-retries=0", "--args=daily",
     "--set-env-vars=FPL_COACH_BUCKET=$Bucket,FPL_COACH_DATA_DIR=/tmp/data",
     "--set-secrets=ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest,FOOTBALL_DATA_API_KEY=FOOTBALL_DATA_API_KEY:latest,DATABASE_URL=DATABASE_URL:latest")
 
